@@ -235,28 +235,32 @@ export const routerContextFabric = <Routes extends RoutesConfig = RoutesConfig>(
     key: string,
     fallback: T,
   ): [T, (value: T) => void] => {
-    const [, setLocation] = useLocation();
-    const { routeKey, pathParams, queryParams } = useActivatedRoute();
-    const value = queryParams[key] ?? fallback;
+    const [searchParams, setSearchParams] = useSearchParams();
+    const value = searchParams.get(key) ?? fallback;
 
     const setQueryParam = useCallback(
       (newValue: T): void => {
-        if (value !== newValue) {
-          const newQueryParams = { ...queryParams };
+        const params = new URLSearchParams(window.location.search);
+        const next = !isDefined(newValue) || newValue === fallback || newValue === ""
+          ? null
+          : anyToString(newValue);
 
-          if (isDefined(newValue) && newValue !== fallback && anyToString(newValue).length > 0) {
-            newQueryParams[key] = anyToString(newValue);
-          } else {
-            delete newQueryParams[key];
-          }
-
-          setLocation(routeKey, pathParams, newQueryParams, { replace: true });
+        if (params.get(key) === next) {
+          return;
         }
+
+        if (isDefined(next)) {
+          params.set(key, next);
+        } else {
+          params.delete(key);
+        }
+
+        setSearchParams(params, { replace: true });
       },
-      [value, routeKey, pathParams, queryParams, fallback],
+      [key, fallback, setSearchParams],
     );
 
-    return [(value ?? fallback) as T, setQueryParam];
+    return [value as T, setQueryParam];
   };
 
   return {
